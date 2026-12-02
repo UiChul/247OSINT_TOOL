@@ -8,7 +8,7 @@
     { "step": 3, "name": "gate", "status": "completed" },
     { "step": 4, "name": "llm-client", "status": "completed" },
     { "step": 5, "name": "eval-cases", "status": "completed" },
-    { "step": 6, "name": "eval-tasks", "status": "pending" },
+    { "step": 6, "name": "eval-tasks", "status": "completed" },
     { "step": 7, "name": "eval-runner", "status": "pending" }
   ]
 }
