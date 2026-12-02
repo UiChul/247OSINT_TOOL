@@ -1,0 +1,14 @@
+{
+  "project": "osint-project2",
+  "phase": "0-foundation",
+  "steps": [
+    { "step": 0, "name": "core-model", "status": "pending" },
+    { "step": 1, "name": "core-verify", "status": "pending" },
+    { "step": 2, "name": "store", "status": "pending" },
+    { "step": 3, "name": "gate", "status": "pending" },
+    { "step": 4, "name": "llm-client", "status": "pending" },
+    { "step": 5, "name": "eval-cases", "status": "pending" },
+    { "step": 6, "name": "eval-tasks", "status": "pending" },
+    { "step": 7, "name": "eval-runner", "status": "pending" }
+  ]
+}
