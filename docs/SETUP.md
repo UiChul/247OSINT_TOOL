@@ -163,7 +163,7 @@ AGENTS.md 의 Codex 작업 규칙을 따라라. phases/0-foundation/index.json �
 
 ## LLM 워크스테이션에서 평가
 
-ADR-012. 설계·구현은 이 워크스테이션, 실제 평가는 llama-server 가 있는 LLM 워크스테이션에서 한다.
+ADR-012. 설계·구현은 이 워크스테이션, 실제 평가는 llama-server 가 있는 LLM 워크스테이션에서 한다. 명령·기대 출력·문제 해결은 `docs/WORKSTATION_TEST.md`.
 
 1. LLM 워크스테이션에 Node.js 24 와 git 을 설치한다.
 2. `origin`(GitHub 비공개 저장소)에서 저장소를 clone 한다. `main` 에 머지된 상태를 가져간다.
