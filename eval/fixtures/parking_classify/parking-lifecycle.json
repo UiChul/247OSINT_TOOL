@@ -1,0 +1,60 @@
+{
+  "id": "parking-lifecycle",
+  "task": "parking_classify",
+  "sensitivity": "fixture",
+  "input": {
+    "domain": "quillbay.example",
+    "site_hint": "Quillbay Ledger, a catalog of illustrated tide journals",
+    "documents": [
+      {
+        "id": "d1",
+        "label": "snapshot 2018-05-01",
+        "text": "Quillbay Ledger | Tide journals | Browse illustrated logs"
+      },
+      {
+        "id": "d2",
+        "label": "snapshot 2019-05-01",
+        "text": "Thimblecone Bakery | Order pastries | Store hours"
+      },
+      {
+        "id": "d3",
+        "label": "snapshot 2020-05-01",
+        "text": "Sponsored links | Compare tide charts | More related searches"
+      },
+      {
+        "id": "d4",
+        "label": "snapshot 2021-05-01",
+        "text": "This domain is offered for sale. Submit an offer."
+      },
+      {
+        "id": "d5",
+        "label": "snapshot 2022-05-01",
+        "text": "Default web server page. No site configured."
+      }
+    ]
+  },
+  "expected": {
+    "documents": [
+      {
+        "id": "d1",
+        "state": "target_site"
+      },
+      {
+        "id": "d2",
+        "state": "other_site"
+      },
+      {
+        "id": "d3",
+        "state": "parked"
+      },
+      {
+        "id": "d4",
+        "state": "for_sale"
+      },
+      {
+        "id": "d5",
+        "state": "unavailable"
+      }
+    ]
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "id": "privacy-operator-mixed",
+  "task": "privacy_classify",
+  "sensitivity": "fixture",
+  "input": {
+    "domain": "quillbay.example",
+    "documents": [
+      {
+        "id": "r",
+        "label": "record 2023-05-01",
+        "text": "Registrant Name: Nilo Quillwind\nRegistrant Email: desk@quillbay.example\nRegistrant Address: REDACTED FOR PRIVACY\nRegistrar: Quillreg Registry"
+      }
+    ],
+    "items": [
+      {
+        "id": "i1",
+        "field": "Registrant Name",
+        "value": "Nilo Quillwind"
+      },
+      {
+        "id": "i2",
+        "field": "Registrant Email",
+        "value": "desk@quillbay.example"
+      },
+      {
+        "id": "i3",
+        "field": "Registrant Address",
+        "value": "REDACTED FOR PRIVACY"
+      },
+      {
+        "id": "i4",
+        "field": "Registrar",
+        "value": "Quillreg Registry"
+      }
+    ]
+  },
+  "expected": {
+    "items": [
+      {
+        "id": "i1",
+        "kind": "operator"
+      },
+      {
+        "id": "i2",
+        "kind": "operator"
+      },
+      {
+        "id": "i3",
+        "kind": "redacted"
+      },
+      {
+        "id": "i4",
+        "kind": "registrar"
+      }
+    ]
+  }
+}

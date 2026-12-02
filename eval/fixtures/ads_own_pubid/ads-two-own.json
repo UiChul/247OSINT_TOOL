@@ -1,0 +1,26 @@
+{
+  "id": "ads-two-own",
+  "task": "ads_own_pubid",
+  "sensitivity": "fixture",
+  "input": {
+    "site": "quillbay.example",
+    "documents": [
+      {
+        "id": "sellers",
+        "label": "ads.txt",
+        "text": "# Ad partners for Quillbay\n google.com, pub-0000000000000001, DIRECT\n google.com, pub-0000000000000002, DIRECT\n google.com, pub-0000000000000003, RESELLER\nmarket.example, seat-17, DIRECT"
+      },
+      {
+        "id": "home",
+        "label": "main page",
+        "text": "<script>const slot = { google_ad_client: \"ca-pub-0000000000000004\" };</script>\n<ins data-ad-client=\"ca-pub-0000000000000001\"></ins>"
+      }
+    ]
+  },
+  "expected": {
+    "own_pub_ids": [
+      "pub-0000000000000001",
+      "pub-0000000000000004"
+    ]
+  }
+}

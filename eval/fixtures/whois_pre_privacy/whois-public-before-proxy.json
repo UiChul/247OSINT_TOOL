@@ -1,0 +1,56 @@
+{
+  "id": "whois-public-before-proxy",
+  "task": "whois_pre_privacy",
+  "sensitivity": "fixture",
+  "input": {
+    "domain": "quillbay.example",
+    "documents": [
+      {
+        "id": "r3",
+        "label": "record 2022-10-11",
+        "text": "Registrant Name: Whois Agent\nRegistrant Organization: Mistfolio Proxy\nRegistrant Email: relay@mistfolio.example"
+      },
+      {
+        "id": "r1",
+        "label": "record 2018-05-04",
+        "text": "Registrant Name: Nilo Quillwind\nRegistrant Organization: Quillbay Ledger\nRegistrant Email: old@quillbay.example"
+      },
+      {
+        "id": "r4",
+        "label": "record 2024-01-02",
+        "text": "Registrant Name: REDACTED FOR PRIVACY\nRegistrant Organization: REDACTED FOR PRIVACY\nRegistrant Email: REDACTED FOR PRIVACY"
+      },
+      {
+        "id": "r2",
+        "label": "record 2020-08-17",
+        "text": "Registrant Name: Nilo Quillwind\nRegistrant Organization: Quillbay Ledger\nRegistrant Email: desk@quillbay.example"
+      }
+    ]
+  },
+  "expected": {
+    "records": [
+      {
+        "id": "r3",
+        "privacy": "hidden"
+      },
+      {
+        "id": "r1",
+        "privacy": "public"
+      },
+      {
+        "id": "r4",
+        "privacy": "hidden"
+      },
+      {
+        "id": "r2",
+        "privacy": "public"
+      }
+    ],
+    "registrant": {
+      "record_id": "r2",
+      "name": "Nilo Quillwind",
+      "org": "Quillbay Ledger",
+      "email": "desk@quillbay.example"
+    }
+  }
+}

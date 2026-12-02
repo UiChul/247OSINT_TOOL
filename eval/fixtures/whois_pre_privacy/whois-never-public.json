@@ -1,0 +1,47 @@
+{
+  "id": "whois-never-public",
+  "task": "whois_pre_privacy",
+  "sensitivity": "fixture",
+  "input": {
+    "domain": "quillbay.example",
+    "documents": [
+      {
+        "id": "r1",
+        "label": "record 2019-01-02",
+        "text": "Registrant Name: Whois Agent\nRegistrant Organization: Mistfolio Proxy\nRegistrant Email: relay@mistfolio.example"
+      },
+      {
+        "id": "r2",
+        "label": "record 2022-03-04",
+        "text": "Registrant Name: REDACTED FOR PRIVACY\nRegistrant Organization: REDACTED FOR PRIVACY\nRegistrant Email: REDACTED FOR PRIVACY"
+      },
+      {
+        "id": "r3",
+        "label": "record 2023-04-05",
+        "text": "Domain Name: quillbay.example\nName Server: ns.quillbay.example"
+      }
+    ]
+  },
+  "expected": {
+    "records": [
+      {
+        "id": "r1",
+        "privacy": "hidden"
+      },
+      {
+        "id": "r2",
+        "privacy": "hidden"
+      },
+      {
+        "id": "r3",
+        "privacy": "hidden"
+      }
+    ],
+    "registrant": {
+      "record_id": null,
+      "name": null,
+      "org": null,
+      "email": null
+    }
+  }
+}

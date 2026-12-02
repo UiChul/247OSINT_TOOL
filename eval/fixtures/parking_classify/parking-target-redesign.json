@@ -1,0 +1,42 @@
+{
+  "id": "parking-target-redesign",
+  "task": "parking_classify",
+  "sensitivity": "fixture",
+  "input": {
+    "domain": "quillbay.example",
+    "site_hint": "Quillbay Ledger, a catalog of illustrated tide journals",
+    "documents": [
+      {
+        "id": "d1",
+        "label": "snapshot 2018-05-01",
+        "text": "Quillbay Ledger — Illustrated tide journals, index by season"
+      },
+      {
+        "id": "d2",
+        "label": "snapshot 2019-05-01",
+        "text": "Quillbay Ledger / New reader / Search illustrated tide logs"
+      },
+      {
+        "id": "d3",
+        "label": "snapshot 2020-05-01",
+        "text": "503 Service Unavailable"
+      }
+    ]
+  },
+  "expected": {
+    "documents": [
+      {
+        "id": "d1",
+        "state": "target_site"
+      },
+      {
+        "id": "d2",
+        "state": "target_site"
+      },
+      {
+        "id": "d3",
+        "state": "unavailable"
+      }
+    ]
+  }
+}

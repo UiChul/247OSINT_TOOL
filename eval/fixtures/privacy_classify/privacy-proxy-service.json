@@ -1,0 +1,75 @@
+{
+  "id": "privacy-proxy-service",
+  "task": "privacy_classify",
+  "sensitivity": "fixture",
+  "input": {
+    "domain": "quillbay.example",
+    "documents": [
+      {
+        "id": "r",
+        "label": "record 2023-05-01",
+        "text": "Registrant Organization: Mistfolio Proxy\nRegistrant Name: Whois Agent\nRegistrant Address: Mistfolio Mail Hall, Box Q\nDomain-specific forwarding email: quillbay-relay@mistfolio.example\nProxy customer account: Mistfolio customer MF-0001\nRegistrar Abuse Email: abuse@quillreg.example"
+      }
+    ],
+    "items": [
+      {
+        "id": "i1",
+        "field": "Registrant Organization",
+        "value": "Mistfolio Proxy"
+      },
+      {
+        "id": "i2",
+        "field": "Registrant Name",
+        "value": "Whois Agent"
+      },
+      {
+        "id": "i3",
+        "field": "Registrant Address",
+        "value": "Mistfolio Mail Hall, Box Q"
+      },
+      {
+        "id": "i4",
+        "field": "Domain-specific forwarding email",
+        "value": "quillbay-relay@mistfolio.example"
+      },
+      {
+        "id": "i5",
+        "field": "Proxy customer account",
+        "value": "Mistfolio customer MF-0001"
+      },
+      {
+        "id": "i6",
+        "field": "Registrar Abuse Email",
+        "value": "abuse@quillreg.example"
+      }
+    ]
+  },
+  "expected": {
+    "items": [
+      {
+        "id": "i1",
+        "kind": "proxy_shared"
+      },
+      {
+        "id": "i2",
+        "kind": "proxy_shared"
+      },
+      {
+        "id": "i3",
+        "kind": "proxy_shared"
+      },
+      {
+        "id": "i4",
+        "kind": "proxy_per_domain"
+      },
+      {
+        "id": "i5",
+        "kind": "proxy_customer"
+      },
+      {
+        "id": "i6",
+        "kind": "registrar"
+      }
+    ]
+  }
+}
