@@ -3,7 +3,7 @@
   "phase": "0-foundation",
   "steps": [
     { "step": 0, "name": "core-model", "status": "completed" },
-    { "step": 1, "name": "core-verify", "status": "pending" },
+    { "step": 1, "name": "core-verify", "status": "completed" },
     { "step": 2, "name": "store", "status": "pending" },
     { "step": 3, "name": "gate", "status": "pending" },
     { "step": 4, "name": "llm-client", "status": "pending" },
