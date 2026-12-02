@@ -4,7 +4,7 @@ import { taskMessages, renderDocuments } from './prompts.js';
 import type { TaskScore } from './types.js';
 import { normalizeValue } from '../../core/normalize.js';
 import { verifyQuote } from '../../core/verify.js';
-import { Quoted } from './output.js';
+import { indexOutputById, Quoted } from './output.js';
 
 export const WhoisOutputSchema = z.object({
   records: z.array(z.object({ id: z.string(), privacy: z.enum(['public', 'hidden']) })),
@@ -22,8 +22,9 @@ export function emptyWhoisScore(c: WhoisCase): TaskScore {
 }
 
 export function scoreWhois(c: WhoisCase, out: WhoisOutput): TaskScore {
+  const byId = indexOutputById('records', c.input.documents, out.records);
   const records = c.expected.records.length;
-  const recordsCorrect = c.expected.records.filter(r => out.records.find(p => p.id === r.id)?.privacy === r.privacy).length;
+  const recordsCorrect = c.expected.records.filter(r => byId.get(r.id)?.privacy === r.privacy).length;
   const doc = c.input.documents.find(d => d.id === out.registrant.record_id);
   let fieldsCorrect = 0;
   let quoted = 0;

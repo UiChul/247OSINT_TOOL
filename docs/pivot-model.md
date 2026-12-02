@@ -94,7 +94,7 @@ phase 0 구현 범위: **엔티티 유형**, **층위**, **술어**, **근거 �
 
 | type | 규칙 |
 |---|---|
-| `domain`, `nameserver` | trim → 끝의 `.` 하나 제거 → 소문자 → `isIP` 가 0 이 아니면 실패 → `domainToASCII` → 빈 문자열이면 실패 → 결과의 `isIP` 가 0 이 아니면 실패 (`127.1` 같은 축약 IPv4) → `/^[a-z0-9_.-]+$/` 가 아니면 실패 → 점이 없으면 실패 → 빈 레이블이 있거나 레이블이 63자를 넘거나 전체가 253자를 넘으면 실패 |
+| `domain`, `nameserver` | trim → 끝의 `.` 하나 제거 → 소문자 → 호스트에 `/`, `\`, `?`, `#` 중 하나가 있거나 `isIP`가 0이 아니면 실패 → `domainToASCII` → 빈 문자열이면 실패 → 결과의 `isIP` 가 0 이 아니면 실패 (`127.1` 같은 축약 IPv4) → `/^[a-z0-9_.-]+$/` 가 아니면 실패 → 점이 없으면 실패 → 빈 레이블이 있거나 레이블이 63자를 넘거나 전체가 253자를 넘으면 실패 |
 | `url` | trim → `new URL(raw)` 가 예외면 실패 → protocol 이 `http:`, `https:` 가 아니면 실패 → `hash` 를 빈 문자열로 → `href` |
 | `ip` | trim → `%` 가 있으면 실패 → `isIP` 4 면 그대로 → `isIP` 6 이면 `` new URL(`http://[${v}]`).hostname `` 에서 앞뒤 대괄호를 뗀 값 → `isIP` 0 이면 실패 |
 | `asn` | trim → 대문자 → 앞의 `AS` 하나 제거 → `/^\d{1,10}$/` 가 아니면 실패 → 정수로 바꿔 4294967295 를 넘으면 실패 → `AS` + 정수의 10진 문자열 |
@@ -192,10 +192,13 @@ function normalizeForQuote(s: string): string {
 
 ## 저장 스키마
 
-`schema_version` 1. 모든 시각 칸은 UTC ISO 문자열이다.
+`schema_version` 2. 모든 시각 칸은 UTC ISO 문자열이다. 버전 1을 열면 각 이벤트의 해시 연결과 `sqlite_sequence`에 남은 마지막 할당 번호를 확인한 뒤, 한 트랜잭션에서 감사 기준값을 만들고 버전을 올린다. 검증에 실패하면 이관을 중단하고 롤백한다.
 
 ```sql
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE audit_head (
+  singleton INTEGER PRIMARY KEY CHECK (singleton = 1), seq INTEGER NOT NULL, hash TEXT NOT NULL
+);
 CREATE TABLE cases (
   id TEXT PRIMARY KEY, label TEXT NOT NULL, created_at TEXT NOT NULL
 );
@@ -238,6 +241,7 @@ CREATE INDEX idx_ledger_provider_time ON ledger(provider, reserved_at);
 
 - `created_by` 는 `code`, `human`, 또는 `llm:<모델 id>` 다.
 - 근거 바이트는 `<evidenceDir>/<sha256 앞 2자>/<sha256>.bin` 에 저장한다. 같은 sha256 파일이 이미 있으면 다시 쓰지 않는다. 같은 바이트를 다른 시각에 받으면 근거 행은 따로 생긴다.
+- 원문 읽기, 인용 검증, 기존 파일 재사용 시 실제 바이트의 SHA-256을 대조한다. 불일치하면 `EvidenceIntegrityError`로 손상을 보고하고 진행 중인 저장 트랜잭션을 롤백한다.
 
 ### 이벤트와 감사 해시 체인
 
@@ -256,7 +260,9 @@ store 의 모든 쓰기는 같은 트랜잭션 안에서 아래 이벤트를 추
 | `ledger_unknown` | 결과 불명 | `{ ledgerId, note }` |
 | `gate_refused` | 관문 거절 | `{ provider, method, requestKey, decision }` |
 
-해시: `hash = sha256Hex(prev_hash + "\n" + canonicalJson({ id, at, type, payload }))`. 첫 이벤트의 `prev_hash` 는 `"0"` 64개다. `verifyAuditChain()` 은 `seq` 오름차순으로 행마다 `expectedPrev` = 앞 행의 `hash` (첫 행은 `"0"` 64개) 를 두고, 저장된 `prev_hash` ≠ `expectedPrev` 이거나 저장된 `hash` ≠ 다시 계산한 값이면 그 행의 `seq` 를 돌려준다 (행 삭제·순서 변경도 잡는다). 모두 맞으면 `{ ok: true }`.
+이벤트 해시는 `hash = sha256Hex(prev_hash + "\n" + canonicalJson({ id, at, type, payload }))`다. 첫 이벤트의 `prev_hash`는 `"0"` 64개다. `audit_head`의 단일 행에는 마지막 이벤트의 시퀀스와 해시를 저장한다. 빈 로그는 시퀀스 0과 0으로 채운 해시를 쓴다. 이벤트 추가 전 현재 끝 행을 기준값과 대조하고, 이벤트와 새 기준값을 같은 트랜잭션으로 기록한다.
+
+`verifyAuditChain()`은 같은 읽기 트랜잭션에서 이벤트를 시퀀스 순서대로 재계산하고 마지막 시퀀스와 해시를 기준값과 대조한다. 중간 연결이 깨지면 해당 행, 끝부분이 유실되면 남은 마지막 시퀀스 바로 다음 번호를 `{ ok: false, seq }`로 돌려준다. 모두 일치하면 `{ ok: true }`다. 기준값을 같은 DB에 두므로 로그 행의 우발적 유실을 탐지한다. DB 전체를 이전 시점으로 복원하거나 로그와 기준값을 함께 변조한 경우의 검증에는 외부에 보관한 기준값이 필요하다.
 
 `canonicalJson(value)`: 객체 키를 JavaScript 기본 정렬(`Array.prototype.sort()`)로 정렬하고 재귀 적용, 배열 순서 유지, 공백 없음, 값이 `undefined` 인 객체 속성은 뺀다. 유한하지 않은 숫자, `bigint`, 함수, `symbol`, `undefined` 자체(최상위·배열 원소), 평범한 객체가 아닌 객체(프로토타입이 `Object.prototype` 도 `null` 도 아닌 것: `Date`, `Uint8Array`, `Map`, 클래스 인스턴스 등. 배열은 허용)는 `TypeError` 를 던진다.
 

@@ -61,7 +61,7 @@ LLM 워크스테이션에서 한다. 평가 CLI 도 같은 PC 에서 돌리므�
 | 필드 | 타입 | 기본값 | 규칙 |
 |---|---|---|---|
 | `id` | string | (필수) | `/^[a-z0-9][a-z0-9._-]{0,63}$/`, 파일 안에서 유일 |
-| `baseUrl` | string | (필수) | `http:` 또는 `https:` URL. 끝의 `/` 는 떼고 쓴다 |
+| `baseUrl` | string | (필수) | `http:` 또는 `https:` URL. 경로 끝의 `/`를 떼고 쿼리 문자열은 보존한다 |
 | `model` | string | (필수) | 요청 본문의 `model` |
 | `apiKeyEnv` | string | 없음 | 환경 변수 이름 `/^[A-Z_][A-Z0-9_]*$/`. 값 자체를 설정 파일에 넣지 않는다 |
 | `allowRemote` | boolean | `false` | 로컬이 아닌 `baseUrl` 이면 `true` 여야 한다 |
@@ -92,7 +92,7 @@ LLM 워크스테이션에서 한다. 평가 CLI 도 같은 PC 에서 돌리므�
 | 2 | 요청의 `sensitivity` 가 `private` 이고 원격 엔드포인트 | fetch 를 부르지 않고 `blocked_remote` 오류 결과 |
 | 3 | 원격 엔드포인트이고 모델 설정의 `allowRemote` 가 `true` 가 아님 (설정 파일을 거치지 않고 만든 설정) | fetch 를 부르지 않고 `blocked_remote` 오류 결과 |
 
-평가 실행기도 같은 조건을 먼저 검사해 요청을 만들지 않는다 (`docs/eval/run.md` **실행**). 두 곳에서 막는다.
+평가 실행기는 모델의 기본 URL을 먼저 검사한다. 클라이언트는 실제로 전송할 URL의 호스트에 같은 규칙을 적용하고 HTTP 리다이렉트를 차단한다.
 
 ## 클라이언트
 
@@ -119,7 +119,7 @@ function createLlmClient(deps: {
 
 요청:
 
-- `POST {baseUrl}/chat/completions`, 헤더 `content-type: application/json`. `apiKeyEnv` 가 있으면 `authorization: Bearer <env 값>`. 환경 변수가 없거나 빈 문자열이면 fetch 없이 `missing_api_key`.
+- 기본 URL의 경로 끝에 `/chat/completions`를 붙이고 쿼리를 보존하며 프래그먼트를 제거해 POST한다. 예를 들어 `/v1/?mode=test`의 요청 경로와 쿼리는 `/v1/chat/completions?mode=test`다. 헤더는 `content-type: application/json`이다. `apiKeyEnv`가 있으면 `authorization: Bearer <env 값>`을 붙인다. 환경 변수가 없거나 빈 문자열이면 fetch 없이 `missing_api_key`를 돌려준다.
 - 본문: `{ model, messages, temperature, max_tokens, stream: false }` + (`jsonMode` 가 `json_object` 면 `response_format`) + (`seed` 있으면 `seed`) + `extraBody`.
 - 시간 제한: 시도마다 새 `AbortSignal.timeout(timeoutMs)` 를 `signal` 로 넘긴다. 그 신호로 중단되면 `timeout`.
 - 응답 본문은 `res.text()` 로 읽는다. 본문 읽기 중 예외는 fetch 예외와 같게 다룬다 (시간 초과면 `timeout`, 그 밖은 `network` 로 재시도). 읽은 문자열을 `JSON.parse` 하다 실패하면 `bad_response`.

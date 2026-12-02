@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { scoreContent } from './index.js';
 import type { WhoisCase } from '../cases.js';
 import { scoreWhois, type WhoisOutput } from './whois-pre-privacy.js';
 
@@ -94,7 +95,22 @@ const answer: WhoisOutput = {
   }
 };
 
+it('reports conflicting, duplicate, unknown and missing output IDs before scoring', () => {
+  const entries = answer.records;
+  for (const invalid of [
+    [...entries, { ...entries[0]!, privacy: 'hidden' }],
+    [...entries, entries[0]!],
+    [...entries.slice(1), { ...entries[0]!, id: 'unknown' }],
+    entries.slice(1),
+  ]) {
+    expect(scoreContent(c, JSON.stringify({ ...answer, records: invalid }))).toEqual({
+      ok: false, error: '출력 ID 불일치: records',
+    });
+  }
+});
+
 it('scores a fully supported answer', () => {
+  expect(scoreWhois(c, { ...answer, records: answer.records.toReversed() }).correct).toBe(true);
   expect(scoreWhois(c, answer)).toEqual({ correct: true, counts: {"records":4,"recordsCorrect":4,"fields":3,"fieldsCorrect":3,"quoted":3,"unverified":0} });
 });
 
@@ -103,10 +119,10 @@ it.each(['r1', null, 'missing'])('checks values against the chosen record %s', r
     correct: false, counts: { recordsCorrect: 4, fieldsCorrect: 0, quoted: 3, unverified: 3 },
   });
 });
-it('uses the first output per id and counts a missing record as wrong', () => {
-  const records = [{ id: 'r1', privacy: 'hidden' as const }, ...answer.records];
+it('counts a misclassified record and rejects an incomplete record list', () => {
+  const records = answer.records.map(r => r.id === 'r1' ? { ...r, privacy: 'hidden' as const } : r);
   expect(scoreWhois(c, { ...answer, records })).toMatchObject({ correct: false, counts: { recordsCorrect: 3 } });
-  expect(scoreWhois(c, { ...answer, records: records.slice(2) })).toMatchObject({ correct: false, counts: { recordsCorrect: 3 } });
+  expect(() => scoreWhois(c, { ...answer, records: records.slice(1) })).toThrow(/ID/);
 });
 it('scores null fields including all-hidden histories', () => {
   const records = c.expected.records.map(r => ({ ...r, privacy: 'hidden' as const }));

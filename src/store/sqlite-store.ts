@@ -5,9 +5,9 @@ import { normalizeValue } from '../core/normalize.js';
 import { LAYER_BY_TYPE, ROLES, isAllowedPredicate, isEvidenceKind, isPredicate, type Now, type NewId } from '../core/types.js';
 import { verifyQuote } from '../core/verify.js';
 import { readEvidenceFile, writeEvidenceFile } from './evidence-files.js';
-import { SCHEMA_SQL, SCHEMA_VERSION } from './schema.js';
+import { AUDIT_HEAD_SQL, SCHEMA_SQL, SCHEMA_VERSION } from './schema.js';
 import {
-  InvalidEvidenceError, InvalidValueError, EvidenceNotFoundError, LedgerNotFoundError, SchemaVersionError,
+  AuditIntegrityError, InvalidEvidenceError, InvalidValueError, EvidenceNotFoundError, LedgerNotFoundError, SchemaVersionError,
   type Store, type EntityRecord, type CaseRecord, type EvidenceRecord, type AssertionRecord, type AddAssertionResult,
   type AssertionRejectReason, type EventRecord, type EventType, type LedgerEntry, type ValueRef,
 } from './types.js';
@@ -29,6 +29,8 @@ function validDate(date: string | null): boolean {
 }
 
 const genesis = '0'.repeat(64);
+type AuditHead = Pick<EventRecord, 'seq' | 'hash'>;
+const emptyHead: AuditHead = { seq: 0, hash: genesis };
 function eventHash(prevHash: string, { id, at, type, payload }: Omit<EventRecord, 'hash' | 'prevHash' | 'seq'>) {
   return sha256Hex(prevHash + '\n' + canonicalJson({ id, at, type, payload }));
 }
@@ -39,12 +41,29 @@ function decodeEvent(row: Row): EventRecord {
   return { ...event, payload: JSON.parse(payloadJson) };
 }
 
+function scanAuditChain(db: DatabaseSync): { ok: true; head: AuditHead } | { ok: false; seq: number } {
+  let head = emptyHead;
+  for (const row of db.prepare('SELECT * FROM events ORDER BY seq').iterate()) {
+    try {
+      const event = decodeEvent(row);
+      if (event.prevHash === head.hash && event.hash === eventHash(head.hash, event)) {
+        head = { seq: event.seq, hash: event.hash };
+        continue;
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError || error instanceof TypeError)) throw error;
+    }
+    return { ok: false, seq: Number(row.seq) };
+  }
+  return { ok: true, head };
+}
+
 export function openStore({ dbPath, evidenceDir, now, newId }: OpenStoreOptions): Store {
   const db = new DatabaseSync(dbPath);
   const timestamp = () => now().toISOString();
 
-  function write<T>(fn: () => T): T {
-    db.exec('BEGIN IMMEDIATE');
+  function transaction<T>(begin: 'BEGIN' | 'BEGIN IMMEDIATE', fn: () => T): T {
+    db.exec(begin);
     try {
       const result = fn();
       db.exec('COMMIT');
@@ -55,16 +74,30 @@ export function openStore({ dbPath, evidenceDir, now, newId }: OpenStoreOptions)
     }
   }
 
+  function write<T>(fn: () => T): T {
+    return transaction('BEGIN IMMEDIATE', fn);
+  }
+
   try {
     db.exec('PRAGMA foreign_keys = ON');
     if (dbPath !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
     write(() => {
+      let head: AuditHead = emptyHead;
       if (!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='meta'").get()) {
         db.exec(SCHEMA_SQL);
-        db.prepare("INSERT INTO meta VALUES ('schema_version', ?)").run(String(SCHEMA_VERSION));
-      } else if (db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value !== String(SCHEMA_VERSION)) {
-        throw new SchemaVersionError('Unsupported schema version.');
+      } else {
+        const version = db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value;
+        if (version === String(SCHEMA_VERSION)) return;
+        if (version !== '1') throw new SchemaVersionError('Unsupported schema version.');
+        const scan = scanAuditChain(db);
+        if (!scan.ok) throw new AuditIntegrityError('Invalid legacy audit chain at sequence ' + scan.seq);
+        head = scan.head;
+        const allocated = db.prepare("SELECT seq FROM sqlite_sequence WHERE name='events'").get()?.seq ?? 0;
+        if (allocated !== head.seq) throw new AuditIntegrityError('Legacy audit tail is missing.');
       }
+      db.exec(AUDIT_HEAD_SQL);
+      db.prepare('INSERT INTO audit_head (singleton,seq,hash) VALUES (1,?,?)').run(head.seq, head.hash);
+      db.prepare("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)").run(String(SCHEMA_VERSION));
     });
   } catch (error) {
     db.close();
@@ -76,14 +109,26 @@ export function openStore({ dbPath, evidenceDir, now, newId }: OpenStoreOptions)
     return row && decodeRow<T>(row);
   }
 
+  function checkAuditHead(actual: AuditHead): ReturnType<Store['verifyAuditChain']> {
+    const saved = one<AuditHead>('SELECT seq,hash FROM audit_head WHERE singleton=1');
+    if (saved && actual.seq === saved.seq && actual.hash === saved.hash) return { ok: true };
+    const seq = saved && saved.seq > actual.seq ? actual.seq + 1 : actual.seq;
+    return { ok: false, seq };
+  }
+
   function append(type: EventType, payload: Record<string, unknown>): EventRecord {
-    const prevHash = one<{ hash: string }>('SELECT hash FROM events ORDER BY seq DESC LIMIT 1')?.hash ?? genesis;
+    const tail = one<AuditHead>('SELECT seq,hash FROM events ORDER BY seq DESC LIMIT 1') ?? emptyHead;
+    const check = checkAuditHead(tail);
+    if (!check.ok) throw new AuditIntegrityError('Invalid audit head at sequence ' + check.seq);
+    const prevHash = tail.hash;
     const payloadJson = canonicalJson(payload);
     const event = { id: newId('evt'), at: timestamp(), type, payload: JSON.parse(payloadJson) };
     const hash = eventHash(prevHash, event);
     const result = db.prepare('INSERT INTO events (id,at,type,payload_json,prev_hash,hash) VALUES (?,?,?,?,?,?)')
       .run(event.id, event.at, type, payloadJson, prevHash, hash);
-    return { ...event, prevHash, hash, seq: Number(result.lastInsertRowid) };
+    const seq = Number(result.lastInsertRowid);
+    db.prepare('UPDATE audit_head SET seq=?,hash=? WHERE singleton=1').run(seq, hash);
+    return { ...event, prevHash, hash, seq };
   }
 
   const findEntity: Store['findEntity'] = (type, value) =>
@@ -238,21 +283,9 @@ export function openStore({ dbPath, evidenceDir, now, newId }: OpenStoreOptions)
     },
     appendEvent: (type, payload) => write(() => append(type, payload)),
     listEvents: () => db.prepare('SELECT * FROM events ORDER BY seq').all().map(decodeEvent),
-    verifyAuditChain() {
-      let expected = genesis;
-      for (const row of db.prepare('SELECT * FROM events ORDER BY seq').iterate()) {
-        try {
-          const event = decodeEvent(row);
-          if (event.prevHash === expected && event.hash === eventHash(expected, event)) {
-            expected = event.hash;
-            continue;
-          }
-        } catch (error) {
-          if (!(error instanceof SyntaxError || error instanceof TypeError)) throw error;
-        }
-        return { ok: false, seq: Number(row.seq) };
-      }
-      return { ok: true };
-    },
+    verifyAuditChain: () => transaction('BEGIN', () => {
+      const scan = scanAuditChain(db);
+      return scan.ok ? checkAuditHead(scan.head) : scan;
+    }),
   };
 }

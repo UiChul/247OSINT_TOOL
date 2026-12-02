@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -53,7 +53,7 @@ it('initializes schema version and retains cases, seed order and original displa
   expect(store.listEvents().map(e => e.type)).toEqual(['entity_added']);
   const record = store.createCase('x', [domain, { ...domain, raw: 'site.example' }]);
   expect(record.seedEntityIds).toEqual([entity.id]);
-  expect(inspect(db => db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value)).toBe('1');
+  expect(inspect(db => db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value)).toBe('2');
   store.close();
   store = open();
   expect(store.getCase(record.id)).toEqual(record);
@@ -62,7 +62,7 @@ it('initializes schema version and retains cases, seed order and original displa
 });
 
 it('closes unsupported databases', () => {
-  inspect(db => db.exec("UPDATE meta SET value='2'"));
+  inspect(db => db.exec("UPDATE meta SET value='999' WHERE key='schema_version'"));
   expect(open).toThrow(SchemaVersionError);
 });
 
@@ -130,6 +130,58 @@ it.each<[Partial<AddAssertionInput>, string]>([
   })]);
   expect(store.listAssertions({})).toEqual([]);
   expect(inspect(db => db.prepare('SELECT COUNT(*) AS n FROM entities').get()?.n)).toBe(1);
+});
+
+it('rejects damaged evidence on reads, duplicate captures and assertion writes', () => {
+  const evidence = store.putEvidence(source);
+  const events = store.listEvents();
+  const path = join(evidenceDir, evidence.sha256.slice(0, 2), evidence.sha256 + '.bin');
+  writeFileSync(path, quote + ' (different bytes)');
+  expect(() => store.readEvidenceBytes(evidence.id)).toThrow(/SHA-256/);
+  expect(() => store.readEvidenceText(evidence.id)).toThrow(/SHA-256/);
+  expect(() => store.putEvidence(source)).toThrow(/SHA-256/);
+  expect(() => store.addAssertion({ ...assertion, evidenceId: evidence.id })).toThrow(/SHA-256/);
+  expect(store.listAssertions({})).toEqual([]);
+  expect(store.listEvents()).toEqual(events);
+});
+
+it.each([1, 2, 3])('detects tail loss starting at seq %i after reopening and refuses to extend it', firstMissing => {
+  for (const label of ['a', 'b', 'c']) store.createCase(label, []);
+  inspect(db => db.prepare('DELETE FROM events WHERE seq >= ?').run(firstMissing));
+  store.close();
+  store = open();
+  expect(store.verifyAuditChain()).toEqual({ ok: false, seq: firstMissing });
+  expect(() => store.createCase('later', [])).toThrow(/audit/i);
+  expect(store.listEvents()).toHaveLength(firstMissing - 1);
+});
+
+it('migrates a valid v1 chain and preserves its last event', () => {
+  store.createCase('legacy', []);
+  const events = store.listEvents();
+  inspect(db => db.exec("DROP TABLE audit_head; UPDATE meta SET value='1' WHERE key='schema_version'"));
+  store.close();
+  store = open();
+  expect(store.listEvents()).toEqual(events);
+  expect(store.verifyAuditChain()).toEqual({ ok: true });
+  store.createCase('next', []);
+  expect(store.verifyAuditChain()).toEqual({ ok: true });
+  inspect(db => db.exec('DELETE FROM events WHERE seq=2'));
+  expect(store.verifyAuditChain()).toEqual({ ok: false, seq: 2 });
+});
+
+it('compares the recorded hash even when the final sequence matches', () => {
+  store.createCase('first', []);
+  inspect(db => db.prepare('UPDATE audit_head SET hash=?').run('0'.repeat(64)));
+  expect(store.verifyAuditChain()).toEqual({ ok: false, seq: 1 });
+  expect(() => store.createCase('second', [])).toThrow(/audit/i);
+  expect(inspect(db => db.prepare('SELECT COUNT(*) AS n FROM cases').get()?.n)).toBe(1);
+});
+
+it('refuses to establish a checkpoint from a truncated v1 chain', () => {
+  store.createCase('legacy', []);
+  inspect(db => db.exec("DROP TABLE audit_head; UPDATE meta SET value='1' WHERE key='schema_version'; DELETE FROM events"));
+  expect(open).toThrow(/audit/i);
+  expect(inspect(db => db.prepare("SELECT value FROM meta WHERE key='schema_version'").get()?.value)).toBe('1');
 });
 
 it('rejects an invalid actor without writing', () => {

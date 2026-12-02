@@ -8,7 +8,7 @@
 |---|---|---|---|
 | `correct` | 채점 `correct` | `정답` | `null` |
 | `wrong` | 채점했으나 `correct` 아님 | `오답` | `null` |
-| `format_error` | JSON 추출 실패 또는 출력 스키마 불일치 | `형식 오류` | `docs/eval/tasks.md` **출력 스키마** 의 사유 문자열 그대로 |
+| `format_error` | JSON 추출 실패, 출력 스키마 불일치 또는 출력 ID 불일치 | `형식 오류` | `docs/eval/tasks.md` **출력 스키마** 의 사유 문자열 그대로 |
 | `request_failed` | 클라이언트 `ok: false` (`blocked_remote` 제외) | `요청 실패` | `<error.kind>: <error.message>` |
 | `blocked` | 실행기가 원격 전송 차단으로 요청하지 않음, 또는 클라이언트가 `blocked_remote` 를 돌려줌 | `전송 차단` | `원격 전송 차단` |
 

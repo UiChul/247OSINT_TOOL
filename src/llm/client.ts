@@ -35,8 +35,16 @@ export function createLlmClient(deps: {
   now: () => Date; sleep: (ms: number) => Promise<void>;
 }): LlmClient {
   return { async complete(model, req) {
-    if (!isLocalEndpoint(model.baseUrl) && (req.sensitivity === 'private' || model.allowRemote !== true)) {
+    const endpoint = URL.parse(model.baseUrl);
+    if (endpoint) {
+      endpoint.pathname = endpoint.pathname.replace(/\/+$/, '') + '/chat/completions';
+      endpoint.hash = '';
+    }
+    if ((!endpoint || !isLocalEndpoint(endpoint.href)) && (req.sensitivity === 'private' || model.allowRemote !== true)) {
       return { ok: false, error: { kind: 'blocked_remote', message: '원격 전송 차단' }, attempts: 0, latencyMs: 0 };
+    }
+    if (!endpoint || !['http:', 'https:'].includes(endpoint.protocol)) {
+      return { ok: false, error: { kind: 'network', message: '네트워크 오류: 잘못된 모델 URL' }, attempts: 0, latencyMs: 0 };
     }
     const key = model.apiKeyEnv ? deps.env[model.apiKeyEnv] : undefined;
     if (model.apiKeyEnv && !key) {
@@ -55,7 +63,7 @@ export function createLlmClient(deps: {
       let error: CompletionError;
       let retry: boolean;
       try {
-        const res = await deps.fetch(model.baseUrl + '/chat/completions', { method: 'POST', redirect: 'error', body, headers, signal });
+        const res = await deps.fetch(endpoint.href, { method: 'POST', redirect: 'error', body, headers, signal });
         const text = await res.text();
         if (res.ok) return decode(text, elapsed(), attempts, redact);
         error = { kind: 'http', status: res.status, message: 'HTTP ' + res.status };

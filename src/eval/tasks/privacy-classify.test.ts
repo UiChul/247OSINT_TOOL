@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { scoreContent } from './index.js';
 import type { PrivacyCase } from '../cases.js';
 import { scorePrivacy, type PrivacyOutput } from './privacy-classify.js';
 
@@ -80,13 +81,31 @@ const answer: PrivacyOutput = {
   ]
 };
 
+it('reports conflicting, duplicate, unknown and missing output IDs before scoring', () => {
+  const entries = answer.items;
+  for (const invalid of [
+    [...entries, { ...entries[0]!, kind: 'redacted' }],
+    [...entries, entries[0]!],
+    [...entries.slice(1), { ...entries[0]!, id: 'unknown' }],
+    entries.slice(1),
+  ]) {
+    expect(scoreContent(c, JSON.stringify({ ...answer, items: invalid }))).toEqual({
+      ok: false, error: '출력 ID 불일치: items',
+    });
+  }
+});
+
 it('scores a fully supported answer', () => {
+  expect(scorePrivacy(c, { ...answer, items: answer.items.toReversed() }).correct).toBe(true);
   expect(scorePrivacy(c, answer)).toEqual({ correct: true, counts: {"items":4,"itemsCorrect":4,"nonOperator":3,"falseOperator":0,"customer":1,"customerHit":1} });
 });
 
-it('counts false operator assignments, customer misses and only the first matched id', () => {
-  const items = [{ id: 'unused', kind: 'registrar' as const }, { id: 'i1', kind: 'operator' as const },
-    { id: 'i3', kind: 'proxy_shared' as const }, ...answer.items];
+it('counts false operator assignments and customer misses for complete item lists', () => {
+  const items = answer.items.map(item => {
+    if (item.id === 'i1') return { ...item, kind: 'operator' as const };
+    if (item.id === 'i3') return { ...item, kind: 'proxy_shared' as const };
+    return item;
+  });
   expect(scorePrivacy(c, { items })).toEqual({ correct: false,
     counts: { items: 4, itemsCorrect: 2, nonOperator: 3, falseOperator: 1, customer: 1, customerHit: 0 } });
 });

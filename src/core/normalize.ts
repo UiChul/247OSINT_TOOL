@@ -18,7 +18,7 @@ function match(type: EntityType, value: string, pattern: RegExp): NormalizeResul
 
 function normalizeDomain(raw: string): NormalizeResult {
   const host = raw.trim().replace(/\.$/, '').toLowerCase();
-  if (isIP(host)) return invalid('domain');
+  if (/[\\/?#]/.test(host) || isIP(host)) return invalid('domain');
   const ascii = domainToASCII(host);
   if (!ascii || isIP(ascii) || !/^[a-z0-9_.-]+$/.test(ascii) || ascii.length > 253) {
     return invalid('domain');

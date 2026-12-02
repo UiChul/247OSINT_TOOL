@@ -3,7 +3,7 @@ import { z } from 'zod';
 const modelSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/),
   baseUrl: z.string().refine(value => ['http:', 'https:'].includes(URL.parse(value)?.protocol ?? ''))
-    .transform(value => value.replace(/\/+$/, '')),
+    .transform(value => value.replace(/^[^?#]+/, base => base.replace(/\/+$/, ''))),
   model: z.string(),
   apiKeyEnv: z.string().regex(/^[A-Z_][A-Z0-9_]*$/).optional(),
   allowRemote: z.boolean().default(false),

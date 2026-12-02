@@ -5,6 +5,8 @@ import { ENTITY_TYPES, type EntityType } from './types.js';
 const valid: [EntityType, string, string][] = [
   ['domain', ' Example.COM. ', 'example.com'],
   ['domain', '한국.example', 'xn--3e0b707e.example'],
+  ['nameserver', '한국.example', 'xn--3e0b707e.example'],
+  ['email', 'Desk@한국.example', 'desk@xn--3e0b707e.example'],
   ['nameserver', ' NS_1.Example. ', 'ns_1.example'],
   ['url', 'HTTPS://Example.COM:443/a?b=1#x', 'https://example.com/a?b=1'],
   ['ip', '2001:DB8:0:0:0:0:0:1', '2001:db8::1'],
@@ -45,6 +47,12 @@ const invalid: [EntityType, string][] = [
 const textTypes = ['hosting', 'registrar', 'person_name', 'org_name', 'privacy_customer', 'person'] as const;
 
 describe('normalizeValue', () => {
+  it.each(['/extra', '\\extra', '?query', '#fragment'])('rejects a URL suffix %s in host fields', suffix => {
+    const host = 'site.example' + suffix;
+    expect(normalizeValue('domain', host).ok).toBe(false);
+    expect(normalizeValue('nameserver', host).ok).toBe(false);
+    expect(normalizeValue('email', 'contact@' + host).ok).toBe(false);
+  });
   it.each(valid)('%s normalizes %s', (type, raw, value) => {
     expect(normalizeValue(type, raw)).toEqual({ ok: true, value });
   });

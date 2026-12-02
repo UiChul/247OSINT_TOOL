@@ -29,6 +29,17 @@ it('sends the configured body and headers and measures the response', async () =
   expect(JSON.stringify(result)).not.toContain('k-test');
 });
 
+it.each([
+  ['http://localhost/v1?mode=test', 'http://localhost/v1/chat/completions?mode=test'],
+  ['http://localhost/v1///?path=%2F&path=x/#section', 'http://localhost/v1/chat/completions?path=%2F&path=x/'],
+  ['http://localhost?path=x/', 'http://localhost/chat/completions?path=x/'],
+])('appends to the pathname and preserves the query of %s', async (baseUrl, expected) => {
+  const configured = parseModelsFile({ models: [{ id: 'a', model: 'local', baseUrl }] })[0]!;
+  const h = harness(async () => Response.json(success));
+  await h.client.complete(configured, req);
+  expect(String(h.fetch.mock.calls[0]![0])).toBe(expected);
+});
+
 it('omits optional body fields and incomplete response timings', async () => {
   const h = harness(async () => Response.json({ ...success, timings: { prompt_ms: 4 } }));
   expect(await h.client.complete({ ...model, jsonMode: 'none' }, req)).toMatchObject({ ok: true, timings: null });

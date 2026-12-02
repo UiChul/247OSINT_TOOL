@@ -112,6 +112,7 @@ LLM 응답은 `extractJsonObject` (`docs/llm.md` **JSON 추출**, 구현 `src/ll
 |---|---|
 | JSON 추출 실패 | `JSON 추출 실패: <extractJsonObject 의 error>` |
 | 출력 스키마 불일치 | `출력 스키마 불일치: <첫 zod issue 의 path 를 . 로 이은 것, 비었으면 $>: <그 issue 의 message>` |
+| 입력과 출력의 ID가 일대일로 대응하지 않음 | `출력 ID 불일치: <records, items, documents 중 해당 배열 이름>` |
 
 ```ts
 const Quoted = z.object({ value: z.string(), quote: z.string() });
@@ -133,7 +134,7 @@ const ParkingOutput = z.object({
 
 ## 채점
 
-`id` 로 짝을 지을 때, 같은 id 가 출력에 여러 번 있으면 **처음 것**만 쓴다. 기대에 없는 id 는 무시한다. 출력에 없는 기대 id 는 오답이다.
+WHOIS의 `records`와 파킹의 `documents`는 입력 문서 ID를, 대행 분류의 `items`는 입력 항목 ID를 각각 한 번씩 포함해야 한다. 순서는 자유다. 채점 전에 중복·미등록·누락 ID가 하나라도 발견되면 사례 전체를 `format_error`로 기록하고 **실패 사례의 점수**를 적용한다.
 
 인용 확인: `verifyQuote(text, quote, [value])` (`docs/pivot-model.md` **인용 검증**, 구현 `src/core/verify.ts`) 가 `ok` 면 "검증됨". 값 하나마다 `quoted` 를 1 늘리고, 검증 실패면 `unverified` 를 1 늘린다.
 

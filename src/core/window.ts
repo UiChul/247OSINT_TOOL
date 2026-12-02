@@ -10,8 +10,7 @@ export function kstDayRange(now: Date): IsoRange {
 
 export function kstMonthRange(now: Date): IsoRange {
   const boundary = new Date(now.getTime() + kstOffset);
-  const month = boundary.getUTCMonth() - (boundary.getUTCDate() < 2 ? 1 : 0);
-  boundary.setUTCMonth(month, 2);
+  boundary.setUTCDate(1);
   boundary.setUTCHours(0, 0, 0, 0);
   const fromIso = new Date(boundary.getTime() - kstOffset).toISOString();
   boundary.setUTCMonth(boundary.getUTCMonth() + 1);

@@ -43,7 +43,7 @@ it('checks unsettled and duplicate keys before limits', () => {
   expect(store.listEvents().filter(e => e.type === 'ledger_reserved')).toHaveLength(1);
 });
 
-it('enforces inclusive daily and monthly limits and resets on the second at KST midnight', () => {
+it('enforces inclusive daily and monthly limits and resets at the first KST midnight of January', () => {
   gate.reserve(req('a', 90));
   const daily = gate.reserve(req('b', 11));
   expect(daily.decision).toBe('over_daily_limit');
@@ -53,13 +53,13 @@ it('enforces inclusive daily and monthly limits and resets on the second at KST 
     time = '2026-12-0' + day + 'T00:00:00.000Z';
     expect(gate.reserve(req(String(day), 100)).decision).toBe('reserved');
   }
-  for (const at of ['2026-12-05T00:00:00.000Z', '2027-01-01T14:59:59.999Z']) {
+  for (const at of ['2026-12-05T00:00:00.000Z', '2026-12-31T14:59:59.999Z']) {
     time = at;
     const monthly = gate.reserve(req('new', 1));
     expect(monthly.decision).toBe('over_monthly_limit');
     expect(store.getLedgerByKey(monthly.requestKey)).toBeUndefined();
   }
-  time = '2027-01-01T15:00:00.000Z';
+  time = '2026-12-31T15:00:00.000Z';
   expect(gate.reserve(req('new', 1)).decision).toBe('reserved');
 });
 

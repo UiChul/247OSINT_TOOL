@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { scoreContent } from './index.js';
 import type { ParkingCase } from '../cases.js';
 import { scoreParking, type ParkingOutput } from './parking-classify.js';
 
@@ -61,13 +62,28 @@ const answer: ParkingOutput = {
   ]
 };
 
+it('reports conflicting, duplicate, unknown and missing output IDs before scoring', () => {
+  const entries = answer.documents;
+  for (const invalid of [
+    [...entries, { ...entries[0]!, state: 'parked' }],
+    [...entries, entries[0]!],
+    [...entries.slice(1), { ...entries[0]!, id: 'unknown' }],
+    entries.slice(1),
+  ]) {
+    expect(scoreContent(c, JSON.stringify({ ...answer, documents: invalid }))).toEqual({
+      ok: false, error: '출력 ID 불일치: documents',
+    });
+  }
+});
+
 it('scores a fully supported answer', () => {
+  expect(scoreParking(c, { ...answer, documents: answer.documents.toReversed() }).correct).toBe(true);
   expect(scoreParking(c, answer)).toEqual({ correct: true, counts: {"docs":3,"docsCorrect":3,"nonTarget":2,"falseTarget":0} });
 });
 
-it('counts false targets and missing snapshots', () => {
-  const documents = [{ id: 'd1', state: 'target_site' as const }, ...answer.documents];
+it('counts false targets when all snapshot ids are present', () => {
+  const documents = answer.documents.map(d => d.id === 'd1' ? { ...d, state: 'target_site' as const } : d);
   expect(scoreParking(c, { documents })).toEqual({ correct: false,
     counts: { docs: 3, docsCorrect: 2, nonTarget: 2, falseTarget: 1 } });
-  expect(scoreParking(c, { documents: [] })).toMatchObject({ correct: false, counts: { docsCorrect: 0 } });
+  expect(() => scoreParking(c, { documents: [] })).toThrow(/ID/);
 });

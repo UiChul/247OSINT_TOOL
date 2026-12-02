@@ -73,5 +73,7 @@ export interface Store {
 export class InvalidValueError extends Error {}
 export class InvalidEvidenceError extends Error {}
 export class EvidenceNotFoundError extends Error {}
+export class EvidenceIntegrityError extends Error {}
+export class AuditIntegrityError extends Error {}
 export class LedgerNotFoundError extends Error {}
 export class SchemaVersionError extends Error {}

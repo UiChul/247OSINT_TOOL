@@ -33,6 +33,19 @@ it('blocks remote private data before the client and forwards sensitivity locall
   expect(complete.mock.calls[0]![1].sensitivity).toBe('private');
   expect(rows[0]).toMatchObject({ outcome: 'blocked', counts: {}, latencyMs: null, usage: null, timings: null, rawContent: null, error: '원격 전송 차단' });
 });
+
+it('records conflicting labels for the same snapshot as a format error with no partial credit', async () => {
+  const sample: LoadedCase = { ...c, case: {
+    id: 'parking', task: 'parking_classify', sensitivity: 'fixture',
+    input: { domain: 'a.example', site_hint: 'catalog', documents: [{ id: 'd', label: 'snapshot', text: 'for sale' }] },
+    expected: { documents: [{ id: 'd', state: 'for_sale' }] },
+  } };
+  const content = '{"documents":[{"id":"d","state":"for_sale"},{"id":"d","state":"target_site"}]}';
+  const client = { complete: async () => ({ ...success, content }) };
+  const [line] = await runEval({ runId: 'r', cases: [sample], models: [models[0]!], client });
+  expect(line).toMatchObject({ outcome: 'format_error', error: '출력 ID 불일치: documents',
+    counts: emptyScore(sample.case).counts, rawContent: content });
+});
 it('preserves response metadata and scores each outcome', async () => {
   for (const [result, outcome] of [
     [{ ok: false, error: { kind: 'blocked_remote', message: 'blocked' }, attempts: 0, latencyMs: 0 }, 'blocked'],
