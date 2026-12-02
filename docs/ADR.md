@@ -60,16 +60,16 @@
 - 결정: 무인 수집은 격리된 headless Chromium(Playwright)만 쓴다. 로그인·CAPTCHA 가 필요한 작업은 사람 위임 대기열로 보내고, 사람은 전용 Chrome 프로필에서 처리한다. 에이전트가 사람 Chrome 을 쓸 때는 CDP 로 붙고, `capture_page` 로 캡처한 페이지만 인용할 수 있다.
 - 이유: CAPTCHA 자동 해제·로그인 우회는 범위 밖이다. 사람의 일상 브라우저 세션을 무인 에이전트에 넘기지 않는다.
 
-## ADR-011 설계는 Claude, 구현은 사용자가 여는 Codex 세션, 리뷰는 GitHub
+## ADR-011 설계는 Claude, 구현은 사용자가 여는 Codex 세션, 리뷰는 사용자 지시
 
-- 결정: Claude 가 docs 와 step 을 쓴다. 사용자가 Codex 세션을 직접 열어 step 을 하나씩 맡긴다 (하네스 없음). 하네스가 하던 검사(허용 경로, 보호 경로, 기존 테스트 보호, lint·build·test)는 AGENTS.md **Codex 작업 규칙** 으로 Codex 가 스스로 지키고, 아키텍처 경계는 ESLint 규칙이 기계적으로 잡는다. phase 가 끝나면 `feat-<phase>` 를 GitHub PR 로 올려 GitHub 코드 리뷰를 받고, 고칠 지적은 Claude 가 수정 step 으로 설계한다.
-- 이유: 사용자 결정 (2026-12-02). 사용자가 Codex 와 직접 대화하며 맡기는 쪽이 맥락을 더 잘 잡는다고 봤다. 같은 날 리뷰도 Claude 세션에서 GitHub 리뷰로 바꿨다.
+- 결정: Claude 가 docs 와 step 을 쓴다. 사용자가 Codex 세션을 직접 열어 step 을 하나씩 맡긴다 (하네스 없음). 하네스가 하던 검사(허용 경로, 보호 경로, 기존 테스트 보호, lint·build·test)는 AGENTS.md **Codex 작업 규칙** 으로 Codex 가 스스로 지키고, 아키텍처 경계는 ESLint 규칙이 기계적으로 잡는다. 코드 리뷰는 사용자가 필요할 때 따로 지시하고, phase 가 끝나면 사용자 승인으로 `feat-<phase>` 를 `main` 에 머지해 push 한다. PR·자동 머지는 쓰지 않는다.
+- 이유: 사용자 결정 (2026-12-02). 사용자가 Codex 와 직접 대화하며 맡기는 쪽이 맥락을 더 잘 잡는다고 봤다. 리뷰는 Claude 세션, GitHub PR 리뷰 순으로 정했다가, 혼자 하는 작업이라 PR·자동 머지 없이 사용자가 따로 지시하기로 같은 날 바꿨다.
 - 버린 대안: cc_project01 의 `scripts/execute.py` 하네스 — step 을 자동으로 돌리고 허용 경로·테스트 수를 기계적으로 검사하지만, step 마다 새 `codex exec` 를 띄워 중간에 사람이 끼어들 수 없다.
-- 대가: 허용 경로·테스트 수 검사가 자동이 아니다. step 이 끝날 때마다 커밋의 파일 목록과 테스트 수를 사람이 확인하고(`docs/SETUP.md` **Codex 로 구현**), PR 에서 보호 경로 변경이 없는지 다시 본다.
+- 대가: 허용 경로·테스트 수 검사가 자동이 아니다. step 이 끝날 때마다 커밋의 파일 목록과 테스트 수를 사람이 확인하고(`docs/SETUP.md` **Codex 로 구현**), `main` 에 머지하기 전에 `git diff --stat main..feat-<phase>` 로 보호 경로 변경이 의도한 것인지 다시 본다.
 
 ## ADR-012 설계·구현은 이 워크스테이션, 평가 실행은 LLM 워크스테이션
 
-- 결정: docs·step 설계, Codex 구현, `npm test` 는 이 워크스테이션에서 한다. 실제 평가(`eval -- run --cases eval/private`)는 llama-server 가 있는 같은 사내망의 LLM 워크스테이션에서 한다. 저장소는 git 으로 옮기고, git 에서 제외된 `eval/private/` 는 git 밖으로 따로 옮긴다. 결과(`eval/results/`)는 LLM 워크스테이션에 남는다.
+- 결정: docs·step 설계, Codex 구현, `npm test` 는 이 워크스테이션에서 한다. 실제 평가(`eval -- run --cases eval/private`)는 llama-server 가 있는 같은 사내망의 LLM 워크스테이션에서 한다. 저장소는 GitHub 비공개 저장소(`origin`)로 옮기고, git 에서 제외된 `eval/private/` 는 git 밖으로 따로 옮긴다. 결과(`eval/results/`)는 LLM 워크스테이션에 남는다.
 - 이유: 사용자 결정 (2026-12-02). llama-server 를 `127.0.0.1` 에만 열어 두면 로컬 엔드포인트 규칙(`docs/llm.md` **원격 전송 차단**)을 바꾸지 않아도 되고, 인증 없는 llama-server 를 사내망에 열지 않는다.
 - 버린 대안: (a) 사내망 예외(`lan: true` + 사설 IP + API 키) — 차단 규칙이 넓어지고 사내망을 평문 HTTP 로 지난다. (b) SSH 터널 — 24/7 동안 터널 유지가 필요하다.
 
@@ -85,4 +85,3 @@
 | DomainTools·Shodan 월 한도 수치 | 계약 확인 | phase 2 |
 | 평가 사례 수가 10건에 못 미칠 때 진행 여부 | — | phase 0 평가 후 |
 | 24/7 시스템 실행 위치 | LLM 워크스테이션 (규칙 그대로) / 이 워크스테이션 + 사내망 예외 (ADR-012 버린 대안 a) | phase 1 |
-| LLM 워크스테이션으로 옮기는 git 원격 | GitHub 비공개 저장소 (PR 리뷰용 원격을 같이 씀) / 사내 공유 폴더의 bare 저장소 / `git bundle` 파일 | phase 0 평가 전 |

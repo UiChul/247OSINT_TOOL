@@ -13,7 +13,7 @@
 ## 역할 분담 (파이프라인)
 - Claude: 설계(`docs/*`, `phases/*/step*.md`)만 한다. 제품 코드를 직접 구현하지 않고, 코드 리뷰도 하지 않는다.
 - Codex: 각 step 구현. 하네스 없이 사용자가 Codex 세션을 직접 열어 step 을 하나씩 맡긴다. Codex 는 아래 **Codex 작업 규칙** 을 스스로 지킨다.
-- 리뷰: phase 가 끝나면 `feat-<phase>` 를 GitHub 에 올려 PR 을 열고, GitHub 의 코드 리뷰 기능으로 검토한다. 고쳐야 할 지적은 Claude 가 수정 step 으로 설계하고 Codex 가 구현한다. GitHub push·PR 과 main 머지는 사용자가 하거나 승인할 때만 한다.
+- 리뷰: 코드 리뷰는 사용자가 필요할 때 따로 지시한다. PR·자동 머지는 쓰지 않는다. 고칠 지적을 수정 step 으로 설계할지 바로 고칠지도 사용자가 정한다. `main` 머지와 GitHub push 는 사용자가 하거나 승인할 때만 한다.
 
 ## 아키텍처 규칙
 - CRITICAL: `src/core/` 는 순수 로직이다. `node:fs`, `node:sqlite`, `fetch`, `Date.now`, `new Date()`(인자 없음), `Math.random`, `process.env` 를 쓰지 않는다. 허용되는 Node 모듈은 `node:crypto`(`createHash` 만)와 `node:url`(`domainToASCII` 만)과 `node:net`(`isIP` 만)이다. `src/core/` 는 다른 `src/*` 폴더를 import 하지 않는다.

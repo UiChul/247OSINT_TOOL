@@ -155,7 +155,7 @@ AGENTS.md 의 Codex 작업 규칙을 따라라. phases/0-foundation/index.json �
    - `git show --stat HEAD` 의 파일이 그 step 의 **허용 경로** 와 `phases/0-foundation/index.json` 뿐인가.
    - `npm test` 의 테스트 파일 수·테스트 수가 앞 step 보다 줄지 않았나.
    - `git status` 가 깨끗한가.
-5. 다음 step 은 새 세션에서 같은 문장으로. 8 step 이 모두 `completed` 면 `feat-0-foundation` 을 push 하고 PR 을 연다 (AGENTS.md **역할 분담**).
+5. 다음 step 은 새 세션에서 같은 문장으로. 8 step 이 모두 `completed` 면 사용자가 코드 리뷰를 지시하고, 승인하면 `feat-0-foundation` 을 `main` 에 머지해 push 한다 (AGENTS.md **역할 분담**).
 
 ## eval/models.json (초기값)
 
@@ -166,7 +166,7 @@ AGENTS.md 의 Codex 작업 규칙을 따라라. phases/0-foundation/index.json �
 ADR-012. 설계·구현은 이 워크스테이션, 실제 평가는 llama-server 가 있는 LLM 워크스테이션에서 한다.
 
 1. LLM 워크스테이션에 Node.js 24 와 git 을 설치한다.
-2. 저장소를 git 으로 옮긴다 (원격 방식은 `docs/ADR.md` **미결 (사용자 결정 필요)**). `main` 에 머지된 상태를 가져간다.
+2. `origin`(GitHub 비공개 저장소)에서 저장소를 clone 한다. `main` 에 머지된 상태를 가져간다.
 3. `npm ci` → `npm run build` → `npm test`. 테스트가 이 워크스테이션과 같게 통과해야 한다.
 4. `eval/private/` 를 git 밖으로 옮긴다 (사내 공유 폴더·이동식 저장장치 등). 옮긴 뒤 `npm run eval -- validate --cases eval/private` 가 문제 없음이어야 한다.
 5. llama-server 를 `--host 127.0.0.1 --port 8080` 으로 띄운다 (`docs/llm.md` **로컬 서버 준비 (사람 작업)**).
