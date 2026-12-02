@@ -5,7 +5,7 @@
     { "step": 0, "name": "core-model", "status": "completed" },
     { "step": 1, "name": "core-verify", "status": "completed" },
     { "step": 2, "name": "store", "status": "completed" },
-    { "step": 3, "name": "gate", "status": "pending" },
+    { "step": 3, "name": "gate", "status": "completed" },
     { "step": 4, "name": "llm-client", "status": "pending" },
     { "step": 5, "name": "eval-cases", "status": "pending" },
     { "step": 6, "name": "eval-tasks", "status": "pending" },
